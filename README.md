@@ -1,2 +1,94 @@
 # Facturacion
-Modulo de Facturacion Automatica
+
+Módulo de facturación automática de Lorry Control Center (Django + Next.js): condiciones comerciales de cada cliente y preliquidación mensual de la factura por km.
+
+## Qué hace
+
+- **Clientes.** Condiciones comerciales que habilitan la facturación: esquema (estándar o preferencial), fuente de los km, vigencia, corte y plazos, tabla de tarifas, flota por vehículo y datos de factura electrónica. El cliente se crea desde la oferta aceptada en el cotizador y trae su tabla de tarifas. Una lista de verificación indica qué falta; Finanzas da «Iniciar Facturación».
+- **Preliquidación mensual.** Km por GPS (integración por proveedor) o por archivo .csv/.xlsx con plantilla. Marca los vehículos cuyos km no tienen sentido: sin datos, odómetro que retrocede, promedio o pico diario sobre el límite, sin movimiento, desviación frente al histórico o al contrato, días sin señal, odómetro que no coincide con el cierre anterior y placas fuera de la flota. Cada alerta se valida, ajusta o excluye con motivo.
+- **Aprobación.** Enviar → Finanzas aprueba o devuelve (otra persona distinta de quien envía) → los valores quedan congelados y se emite el evento [`billing.preliquidation_approved`](docs/events/billing.preliquidation_approved.v1.md) para la factura electrónica. Se puede reabrir con motivo.
+
+## Cómo se calcula la factura
+
+1. km-llanta de cada vehículo = km recorridos × llantas del vehículo.
+2. **Km promedio de la flota** = Σ km-llanta ÷ total de llantas de la flota (los vehículos que no recorrieron cuentan con 0 km).
+3. Ese promedio elige **una sola fila** de la tabla: el mayor escalón que no supera el promedio (por debajo de la tabla se usa la primera fila; por encima, la última).
+4. Cada línea (medida y tipo) factura sus km-llanta × su tarifa en esa fila.
+5. IVA sobre la parte CPK; en el esquema preferencial la porción de software va sin IVA. Retención en la fuente, ReteICA y ReteIVA según el cliente.
+
+## Estructura
+
+```
+backend/billing/                 App Django: modelos, motor de cálculo (engine.py), servicios, API REST, pruebas
+frontend/src/modules/billing/    Pantallas Next.js (clientes, ficha, facturación del mes, preliquidación)
+frontend/src/app/clients|billing Rutas de ejemplo (App Router)
+docs/events/                     Contrato del evento para la factura electrónica
+```
+
+## Dependencias
+
+Se instala sobre el proyecto del cotizador ([Lorry2031/Cotizador](https://github.com/Lorry2031/Cotizador)), del que usa:
+
+- Backend: la app `quoting` (ofertas aceptadas, `IntegrationEvent` como outbox, reloj y validación de NIT). Django 5.2 y Django REST Framework con autenticación por token.
+- Frontend: `modules/quoting` (cliente de API, formatos de cifras, fuentes y estilos) y el sistema de diseño `lorry-ui`. Next.js 15.5 y React 19.
+
+## Integración
+
+### Backend
+
+1. Copiar `backend/billing/` y agregar `"billing"` a `INSTALLED_APPS` después de `"quoting"`.
+2. Rutas: `path("api/billing/", include("billing.urls"))`.
+3. `python manage.py migrate billing`.
+4. Permisos (asignarlos al grupo Finanzas):
+   - `billing.activate_billing`: iniciar la facturación de un cliente, suspender, reactivar o terminar.
+   - `billing.approve_preliquidation`: aprobar, devolver o reabrir preliquidaciones.
+   - Cualquier usuario autenticado edita clientes, carga km y envía a aprobación.
+5. Configuración opcional:
+   ```python
+   BILLING = {
+       "GPS_PROVIDER": "lorry.gps.Provider",  # subclase de billing.gps.GpsProvider; None = cargar el reporte del GPS
+       "SEPARATE_APPROVER": True,              # quien envía no puede aprobar
+       "MAX_UPLOAD_MB": 5,                     # archivos de km y de flota
+   }
+   ```
+   El proveedor GPS implementa `fetch(client, plates, date_from, date_to)` y devuelve un dict por placa: `plate`, `km` y, opcionalmente, `days` (con datos), `noSignalDays` y `maxDayKm`. `billing.gps.SimulatedProvider` genera datos de prueba con anomalías; úsalo solo en desarrollo.
+
+### Frontend
+
+1. Copiar `frontend/src/modules/billing/` y las rutas `frontend/src/app/clients/` y `frontend/src/app/billing/`.
+2. Reemplazar `BillingDemoProvider` por el proveedor de la plataforma, que pasa el token de la sesión:
+   ```tsx
+   <BillingProvider baseUrl="/api/billing" getToken={() => session.token} onUnauthorized={goToLogin}>
+     {children}
+   </BillingProvider>
+   ```
+   Si las rutas viven en otro lugar, pasar `clientsPath` y `billingPath`.
+3. En desarrollo local, agregar a `next.config.ts` el proxy `{ source: '/api/billing/:path*/', destination: `${BACKEND}/api/billing/:path*/` }`.
+
+## API
+
+Todo bajo `/api/billing/`, con JSON en camelCase y control de versión optimista (`version`; si otra persona guardó antes, responde 409).
+
+| Ruta | Uso |
+|---|---|
+| `me/` | Permisos del usuario |
+| `clients/`, `clients/<id>/` | Listar, crear, ver y editar clientes |
+| `clients/from-quote/` | Ofertas aceptadas sin cliente; crear cliente desde una |
+| `clients/<id>/vehicles/` (`template/`, `upload/`) | Flota por vehículo, plantilla y lectura de archivo |
+| `clients/<id>/activate/`, `status/`, `history/` | Iniciar facturación, cambiar estado, historial |
+| `periods/?period=YYYY-MM` | Facturación del mes por cliente |
+| `preliquidations/` | Abrir la preliquidación de un cliente y periodo |
+| `preliquidations/<id>/` (`gps/`, `upload/`, `template/`, `readings/`) | Ver, traer km del GPS, cargar archivo, plantilla, revisión |
+| `preliquidations/<id>/` (`submit/`, `approve/`, `return/`, `reopen/`) | Flujo de aprobación |
+
+## Desarrollo local
+
+```bash
+cd backend
+python manage.py migrate
+python manage.py seed_demo           # usuarios y tokens (cotizador)
+python manage.py seed_billing_demo   # dos clientes activos de ejemplo y un archivo de km con anomalías
+python manage.py test billing        # 31 pruebas
+```
+
+Abrir `http://localhost:3000/clients` y `http://localhost:3000/billing`. Enviar a aprobación con el usuario `comercial` y aprobar con `finanzas`.
