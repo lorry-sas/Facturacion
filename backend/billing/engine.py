@@ -205,6 +205,14 @@ def _n(x) -> str:
     return f"{round(float(x)):,}".replace(",", ".")
 
 
+fmt_int = _n
+
+
+def fmt_dec(x) -> str:
+    """19 -> '19', 9.66 -> '9,66'."""
+    return format(dec(x).normalize(), "f").replace(".", ",")
+
+
 def analyze(*, period: dict, source: str, terms: dict, lines: list[dict], vehicles: list[dict],
             readings: list[dict], history: list[list[dict]], previous: list[dict] | None) -> dict:
     """Full preliquidation of a month.

@@ -12,6 +12,9 @@ DEFAULTS = {
     # Connection of billing.fleet.LorryControlCenterProvider.
     "LORRY_CONTROL_CENTER": {"BASE_URL": "", "TOKEN": "", "AUTH_SCHEME": "Token", "TIMEOUT": 20},
     "SEPARATE_APPROVER": True,
+    # Invoice breakdown e-mailed to the client: copy to (e.g. the billing mailbox) and reply-to address.
+    "BREAKDOWN_CC": [],
+    "BREAKDOWN_REPLY_TO": "",
     "MAX_UPLOAD_MB": 5,
 }
 

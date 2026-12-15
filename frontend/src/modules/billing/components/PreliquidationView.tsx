@@ -21,6 +21,8 @@ export default function PreliquidationView({ id }: { id: number }) {
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [busy, setBusy] = useState('');
   const [drag, setDrag] = useState(false);
+  const [sendTo, setSendTo] = useState<string | null>(null);
+  const [sendNote, setSendNote] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const dirty = Object.keys(drafts).length > 0;
 
@@ -80,6 +82,21 @@ export default function PreliquidationView({ id }: { id: number }) {
     if (!p) return;
     try { const f = await api.kmTemplate(p.id); download(f.name, f.blob, 'text/csv'); }
     catch (e) { setMsg({ kind: 'err', text: (e as Error).message }); }
+  }
+
+  async function breakdownFile() {
+    if (!p) return;
+    try { const f = await api.breakdownFile(p.id); download(f.name, f.blob, f.blob.type); }
+    catch (e) { setMsg({ kind: 'err', text: (e as Error).message }); }
+  }
+
+  async function sendBreakdown() {
+    if (!p) return;
+    const to = (sendTo ?? p.breakdown.recipients.join(', ')).split(/[,;\s]+/).filter(Boolean);
+    if (!to.length) { setMsg({ kind: 'err', text: 'Escribe al menos un correo del cliente.' }); return; }
+    if (!window.confirm(`¿Enviar el desglose de ${periodLabel(p.period)} a ${to.join(', ')}?`)) return;
+    await run('send', () => api.sendBreakdown(p.id, to, sendNote), `Desglose enviado a ${to.join(', ')}.`);
+    setSendNote('');
   }
 
   function ask(text: string, required: boolean): string | null {
@@ -247,6 +264,26 @@ export default function PreliquidationView({ id }: { id: number }) {
                 onClick={() => { const c = ask('Motivo para reabrir (la factura aún no debe estar emitida):', true); if (c) run('reopen', () => api.reopen(p.id, c, p.version), 'Preliquidación reabierta.'); }}>Reabrir</button>}
             </div>
             {dirty && p.editable && <p className="lq-note">Guarda la revisión antes de enviar.</p>}
+          </section>
+
+          <section className="lr-card" aria-labelledby="desglose">
+            <h2 className="lr-card-title" id="desglose">Desglose Para El Cliente</h2>
+            <p className="lq-card-sub">Excel con los km de cada vehículo, sus neumáticos, la tarifa de la fila aplicada y el total de la factura, con las fórmulas a la vista.</p>
+            <div className="lq-actions">
+              <button type="button" className="lr-btn" onClick={breakdownFile}>{p.status === 'approved' ? 'Descargar Excel' : 'Descargar Borrador'}</button>
+            </div>
+            {p.status === 'approved' ? <>
+              <label className="lq-stack"><span className="lq-label">Para</span>
+                <div className="lq-control"><input type="text" aria-label="Correos del cliente" placeholder="correo@cliente.co"
+                  value={sendTo ?? p.breakdown.recipients.join(', ')} onChange={e => setSendTo(e.target.value)} /></div>
+                <small className="lq-help">Contactos de facturación y cartera del cliente. Separa varios correos con coma.</small></label>
+              <label className="lq-stack"><span className="lq-label">Mensaje (opcional)</span>
+                <div className="lq-control"><textarea rows={2} value={sendNote} onChange={e => setSendNote(e.target.value)} /></div></label>
+              <div className="lq-actions">
+                <button type="button" className="lr-btn lr-btn-solid" disabled={!!busy} onClick={sendBreakdown}>{busy === 'send' ? 'Enviando…' : 'Enviar Al Cliente'}</button>
+              </div>
+              {p.breakdown.lastSent && <p className="lq-note">Último envío: {dateTime(p.breakdown.lastSent.at)}{p.breakdown.lastSent.user && ` por ${p.breakdown.lastSent.user}`} a {p.breakdown.lastSent.to.join(', ')}.</p>}
+            </> : <p className="lq-note">Se envía al cliente cuando la preliquidación esté aprobada. El borrador es para revisarlo antes.</p>}
           </section>
 
           <section className="lr-card" aria-labelledby="hist">

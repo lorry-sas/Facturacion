@@ -77,6 +77,9 @@ export function createBillingApi(cfg: ApiConfig) {
     fetchGps: (id: number, version: number) => post<Preliquidation>(`/preliquidations/${id}/gps/`, { version }),
     uploadKm: (id: number, f: File, version: number) => upload<Preliquidation>(`/preliquidations/${id}/upload/`, f, { version }),
     kmTemplate: (id: number) => file(`/preliquidations/${id}/template/`),
+    breakdownFile: (id: number) => file(`/preliquidations/${id}/breakdown/`),
+    sendBreakdown: (id: number, to: string[], message: string) =>
+      post<Preliquidation>(`/preliquidations/${id}/breakdown/send/`, { to, message }),
     saveReadings: (id: number, changes: ReadingChange[], version: number) =>
       post<Preliquidation>(`/preliquidations/${id}/readings/`, { changes, version }),
     submit: (id: number, version: number) => post<Preliquidation>(`/preliquidations/${id}/submit/`, { version }),

@@ -113,6 +113,7 @@ export interface Preliquidation {
   missingRates: number; checks: Check[]; amounts: PreliqAmounts; frozen: boolean;
   submittedBy: string; submittedAt: string | null; approvedBy: string; approvedAt: string | null;
   gpsAvailable: boolean; canApprove: boolean; history: HistoryEvent[];
+  breakdown: { recipients: string[]; lastSent: { at: string; user: string; to: string[] } | null };
 }
 
 export interface OverviewRow {

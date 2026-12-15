@@ -15,7 +15,7 @@ from . import services, tabular
 from .conf import setting
 from .models import Client, Preliquidation
 from .permissions import CanActivate, CanApprove
-from .serializers import (ClientWriteSerializer, CommentSerializer, EventSerializer, ReadingsSerializer,
+from .serializers import (BreakdownSendSerializer, ClientWriteSerializer, CommentSerializer, EventSerializer, ReadingsSerializer,
                           VehiclesSerializer, client_detail, client_summary, num, preliquidation_detail)
 
 
@@ -347,6 +347,29 @@ class KmTemplateView(APIView):
     def get(self, request, pk):
         p = get_object_or_404(Preliquidation.objects.select_related("client"), pk=pk)
         return _csv(services.km_template(p), f"Km {p.period} {_safe(p.client.name)}.csv")
+
+
+class BreakdownView(APIView):
+    """Excel breakdown of the invoice for the client (a draft while the preliquidation is not approved)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        p = get_object_or_404(Preliquidation.objects.select_related("client"), pk=pk)
+        try:
+            name, content = services.breakdown_file(p)
+        except services.BusinessError as e:
+            return _error(e)
+        r = HttpResponse(content, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        r["Content-Disposition"] = f'attachment; filename="{_safe(name[:-5])}.xlsx"'
+        return r
+
+
+class BreakdownSendView(_PreliqAction):
+    def act(self, request, p):
+        s = BreakdownSendSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        return services.send_breakdown(p, request.user, s.validated_data["to"], s.validated_data.get("message", ""))
 
 
 __all__ = ["num"]

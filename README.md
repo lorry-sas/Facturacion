@@ -8,6 +8,7 @@ Módulo de facturación automática de Lorry Control Center (Django + Next.js): 
 - **Flota desde Lorry Control Center.** Los vehículos de cada cliente y las llantas montadas en cada uno se traen de Lorry Control Center: cada llanta se asigna a la línea de tarifa por medida y tipo, se muestran los vehículos nuevos, los que salen y los que cambiaron, y al guardar queda registrada la actualización. El comando `sync_fleet` lo hace para todos los clientes. Contrato de la API en [docs/integrations/lorry-control-center-fleet.md](docs/integrations/lorry-control-center-fleet.md).
 - **Preliquidación mensual.** Km por GPS (integración por proveedor) o por archivo .csv/.xlsx con plantilla. Marca los vehículos cuyos km no tienen sentido: sin datos, odómetro que retrocede, promedio o pico diario sobre el límite, sin movimiento, desviación frente al histórico o al contrato, días sin señal, odómetro que no coincide con el cierre anterior y placas fuera de la flota. Cada alerta se valida, ajusta o excluye con motivo.
 - **Aprobación.** Enviar → Finanzas aprueba o devuelve (otra persona distinta de quien envía) → los valores quedan congelados y se emite el evento [`billing.preliquidation_approved`](docs/events/billing.preliquidation_approved.v1.md) para la factura electrónica. Se puede reabrir con motivo.
+- **Desglose para el cliente.** Cada preliquidación descarga un Excel con los km de cada vehículo por línea, sus neumáticos, el total de km, la tarifa de la fila aplicada y el valor a facturar (con las fórmulas a la vista), el promedio de la flota, los ajustes de take or pay y los totales de la factura. Se congela al aprobar; antes sale como borrador. Ya aprobada, «Enviar Al Cliente» lo manda por correo a los contactos de facturación y cartera del cliente (editables, con mensaje opcional) y queda en el historial.
 
 ## Cómo se calcula la factura
 
@@ -62,6 +63,7 @@ Se instala sobre el proyecto del cotizador ([Lorry2031/Cotizador](https://github
    }
    ```
    Lorry Control Center debe exponer `GET {BASE_URL}/billing/fleet/?taxId=...` según [el contrato](docs/integrations/lorry-control-center-fleet.md). Si facturación corre dentro del mismo proyecto Django, basta un proveedor que lea los modelos de flota directamente (subclase de `billing.fleet.FleetProvider`). Programar `python manage.py sync_fleet` (por ejemplo, a diario o antes de cada corte). `billing.fleet.SimulatedFleetProvider` es solo para desarrollo.
+   El desglose se envía con el correo de Django (`EMAIL_BACKEND`, `DEFAULT_FROM_EMAIL`). Opcional: `"BREAKDOWN_CC": ["facturacion@lorry.la"]` para copias y `"BREAKDOWN_REPLY_TO": "cartera@lorry.la"` para las respuestas del cliente. El Excel se escribe con la biblioteca estándar, sin openpyxl.
    El proveedor GPS implementa `fetch(client, plates, date_from, date_to)` y devuelve un dict por placa: `plate`, `km` y, opcionalmente, `days` (con datos), `noSignalDays` y `maxDayKm`. `billing.gps.SimulatedProvider` genera datos de prueba con anomalías; úsalo solo en desarrollo.
 
 ### Frontend
@@ -92,6 +94,8 @@ Todo bajo `/api/billing/`, con JSON en camelCase y control de versión optimista
 | `preliquidations/` | Abrir la preliquidación de un cliente y periodo |
 | `preliquidations/<id>/` (`gps/`, `upload/`, `template/`, `readings/`) | Ver, traer km del GPS, cargar archivo, plantilla, revisión |
 | `preliquidations/<id>/` (`submit/`, `approve/`, `return/`, `reopen/`) | Flujo de aprobación |
+| `preliquidations/<id>/breakdown/` | Excel con el desglose de la factura (borrador si no está aprobada) |
+| `preliquidations/<id>/breakdown/send/` | Enviar el desglose al cliente por correo (solo aprobadas) |
 
 ## Desarrollo local
 
@@ -100,7 +104,7 @@ cd backend
 python manage.py migrate
 python manage.py seed_demo           # usuarios y tokens (cotizador)
 python manage.py seed_billing_demo   # dos clientes activos de ejemplo y un archivo de km con anomalías
-python manage.py test billing        # 47 pruebas
+python manage.py test billing        # 54 pruebas
 ```
 
 Abrir `http://localhost:3000/clients` y `http://localhost:3000/billing`. Enviar a aprobación con el usuario `comercial` y aprobar con `finanzas`.

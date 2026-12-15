@@ -197,6 +197,11 @@ class ReadingsSerializer(serializers.Serializer):
     version = serializers.IntegerField()
 
 
+class BreakdownSendSerializer(serializers.Serializer):
+    to = serializers.ListField(child=serializers.CharField(max_length=254), max_length=10)
+    message = serializers.CharField(allow_blank=True, default="", max_length=1000)
+
+
 class CommentSerializer(serializers.Serializer):
     comment = serializers.CharField(allow_blank=True, default="", max_length=500)
     version = serializers.IntegerField(required=False)
@@ -249,4 +254,12 @@ def preliquidation_detail(p: Preliquidation, user=None) -> dict:
         "gpsAvailable": services.gps.provider() is not None,
         "canApprove": bool(user and user.has_perm("billing.approve_preliquidation")),
         "history": EventSerializer(p.events.select_related("user")[:50], many=True).data,
+        "breakdown": _breakdown_info(p),
     }
+
+
+def _breakdown_info(p: Preliquidation) -> dict:
+    last = p.events.filter(action="breakdown_sent").select_related("user").first()
+    return {"recipients": services.breakdown_recipients(p.client),
+            "lastSent": None if not last else {"at": last.created_at.isoformat(), "user": display_name(last.user),
+                                               "to": (last.details or {}).get("to", [])}}
