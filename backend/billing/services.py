@@ -13,7 +13,7 @@ from quoting.models import IntegrationEvent, Quote
 from quoting.validators import format_nit, parse_nit
 
 from . import engine as E
-from . import gps, tabular
+from . import fleet, gps, tabular
 from .conf import setting
 from .models import BillingEvent, Client, KmReading, Preliquidation, TariffLine, Vehicle
 
@@ -179,8 +179,9 @@ def _replace_lines(client: Client, lines: list[dict]) -> None:
 
 
 @transaction.atomic
-def set_vehicles(client: Client, vehicles: list[dict], user, version=None, origin: str = "") -> dict:
-    """Replaces the fleet. Each vehicle: ``{plate, vehicle_type, tires: {line id: count}}``."""
+def set_vehicles(client: Client, vehicles: list[dict], user, version=None, origin: str = "", synced: bool = False) -> dict:
+    """Replaces the fleet. Each vehicle: ``{plate, vehicle_type, tires: {line id: count}}``. ``synced``: the
+    vehicles come from Lorry Control Center (records the time of the sync)."""
     check_version(client, version)
     valid = {str(x.pk) for x in client.lines.all()}
     seen, clean = set(), []
@@ -213,10 +214,51 @@ def set_vehicles(client: Client, vehicles: list[dict], user, version=None, origi
     removed = len(existing)
     Vehicle.objects.filter(pk__in=[v.pk for v in existing.values()]).delete()
     _bump(client, user)
-    client.save(update_fields=["version", "updated_by", "updated_at"])
+    fields = ["version", "updated_by", "updated_at"]
+    if synced:
+        client.fleet_synced_at = timezone.now()
+        fields.append("fleet_synced_at")
+    client.save(update_fields=fields)
     record(client, "fleet", f"Actualizó la flota{f' desde {origin}' if origin else ''}: {len(clean)} vehículos", user,
            details={"vehicles": len(clean), "removed": removed})
     return {"vehicles": len(clean), "removed": removed}
+
+
+def fleet_provider_info() -> dict:
+    p = fleet.provider()
+    return {"available": p is not None, "name": p.name if p else "", "simulated": bool(p and p.simulated)}
+
+
+def fleet_from_lcc(client: Client) -> dict:
+    """Fleet as Lorry Control Center reports it, mapped to the client's tariff lines, and what changes against the
+    current fleet. Nothing is saved: the user checks it and saves it (source "lcc")."""
+    p = fleet.provider()
+    if p is None:
+        raise BusinessError("La integración con Lorry Control Center no está configurada en este entorno.")
+    lines = list(client.lines.all())
+    if not lines:
+        raise BusinessError("Primero registra las líneas de tarifa del cliente: cada llanta se asigna a una de ellas.")
+    try:
+        raw = p.fetch(client)
+    except fleet.FleetError as e:
+        raise BusinessError(str(e))
+    mapped = fleet.map_fleet(lines, raw)
+    current = {v.plate: v for v in client.vehicles.all()}
+    new = {v["plate"]: v for v in mapped["vehicles"]}
+    changed = [pl for pl, v in new.items() if pl in current
+               and (current[pl].tires != v["tires"] or current[pl].vehicle_type != v["vehicle_type"])]
+    return {**mapped, "provider": p.name, "simulated": p.simulated,
+            "added": sorted(set(new) - set(current)), "removed": sorted(set(current) - set(new)), "changed": sorted(changed)}
+
+
+def sync_fleet(client: Client, user, dry_run: bool = False) -> dict:
+    """Replaces the fleet with Lorry Control Center's (for the scheduled sync). Tires without a tariff line are
+    left out and reported."""
+    preview = fleet_from_lcc(client)
+    if not dry_run:
+        result = set_vehicles(client, preview["vehicles"], user, origin=preview["provider"], synced=True)
+        preview["removedCount"] = result["removed"]
+    return preview
 
 
 def fleet_template(client: Client) -> bytes:

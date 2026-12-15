@@ -5,6 +5,7 @@ Módulo de facturación automática de Lorry Control Center (Django + Next.js): 
 ## Qué hace
 
 - **Clientes.** Condiciones comerciales que habilitan la facturación: esquema (estándar o preferencial), fuente de los km, vigencia, corte y plazos, tabla de tarifas, flota por vehículo y datos de factura electrónica. El cliente se crea desde la oferta aceptada en el cotizador y trae su tabla de tarifas. Una lista de verificación indica qué falta; Finanzas da «Iniciar Facturación».
+- **Flota desde Lorry Control Center.** Los vehículos de cada cliente y las llantas montadas en cada uno se traen de Lorry Control Center: cada llanta se asigna a la línea de tarifa por medida y tipo, se muestran los vehículos nuevos, los que salen y los que cambiaron, y al guardar queda registrada la actualización. El comando `sync_fleet` lo hace para todos los clientes. Contrato de la API en [docs/integrations/lorry-control-center-fleet.md](docs/integrations/lorry-control-center-fleet.md).
 - **Preliquidación mensual.** Km por GPS (integración por proveedor) o por archivo .csv/.xlsx con plantilla. Marca los vehículos cuyos km no tienen sentido: sin datos, odómetro que retrocede, promedio o pico diario sobre el límite, sin movimiento, desviación frente al histórico o al contrato, días sin señal, odómetro que no coincide con el cierre anterior y placas fuera de la flota. Cada alerta se valida, ajusta o excluye con motivo.
 - **Aprobación.** Enviar → Finanzas aprueba o devuelve (otra persona distinta de quien envía) → los valores quedan congelados y se emite el evento [`billing.preliquidation_approved`](docs/events/billing.preliquidation_approved.v1.md) para la factura electrónica. Se puede reabrir con motivo.
 
@@ -24,6 +25,7 @@ backend/billing/                 App Django: modelos, motor de cálculo (engine.
 frontend/src/modules/billing/    Pantallas Next.js (clientes, ficha, facturación del mes, preliquidación)
 frontend/src/app/clients|billing Rutas de ejemplo (App Router)
 docs/events/                     Contrato del evento para la factura electrónica
+docs/integrations/               Contrato de la API de flota que expone Lorry Control Center
 ```
 
 ## Dependencias
@@ -39,7 +41,7 @@ Se instala sobre el proyecto del cotizador ([Lorry2031/Cotizador](https://github
 
 1. Copiar `backend/billing/` y agregar `"billing"` a `INSTALLED_APPS` después de `"quoting"`.
 2. Rutas: `path("api/billing/", include("billing.urls"))`.
-3. `python manage.py migrate billing`.
+3. `python manage.py migrate billing` (incluye la migración 0002, con el código del cliente en Lorry Control Center).
 4. Permisos (asignarlos al grupo Finanzas):
    - `billing.activate_billing`: iniciar la facturación de un cliente, suspender, reactivar o terminar.
    - `billing.approve_preliquidation`: aprobar, devolver o reabrir preliquidaciones.
@@ -52,6 +54,14 @@ Se instala sobre el proyecto del cotizador ([Lorry2031/Cotizador](https://github
        "MAX_UPLOAD_MB": 5,                     # archivos de km y de flota
    }
    ```
+   La flota viene de Lorry Control Center:
+   ```python
+   BILLING = {
+       "FLEET_PROVIDER": "billing.fleet.LorryControlCenterProvider",
+       "LORRY_CONTROL_CENTER": {"BASE_URL": "https://app.lorry.la/api", "TOKEN": os.environ["LCC_API_TOKEN"]},
+   }
+   ```
+   Lorry Control Center debe exponer `GET {BASE_URL}/billing/fleet/?taxId=...` según [el contrato](docs/integrations/lorry-control-center-fleet.md). Si facturación corre dentro del mismo proyecto Django, basta un proveedor que lea los modelos de flota directamente (subclase de `billing.fleet.FleetProvider`). Programar `python manage.py sync_fleet` (por ejemplo, a diario o antes de cada corte). `billing.fleet.SimulatedFleetProvider` es solo para desarrollo.
    El proveedor GPS implementa `fetch(client, plates, date_from, date_to)` y devuelve un dict por placa: `plate`, `km` y, opcionalmente, `days` (con datos), `noSignalDays` y `maxDayKm`. `billing.gps.SimulatedProvider` genera datos de prueba con anomalías; úsalo solo en desarrollo.
 
 ### Frontend
@@ -76,6 +86,7 @@ Todo bajo `/api/billing/`, con JSON en camelCase y control de versión optimista
 | `clients/`, `clients/<id>/` | Listar, crear, ver y editar clientes |
 | `clients/from-quote/` | Ofertas aceptadas sin cliente; crear cliente desde una |
 | `clients/<id>/vehicles/` (`template/`, `upload/`) | Flota por vehículo, plantilla y lectura de archivo |
+| `clients/<id>/vehicles/lcc/` | Flota según Lorry Control Center, con los cambios frente a la guardada (no guarda) |
 | `clients/<id>/activate/`, `status/`, `history/` | Iniciar facturación, cambiar estado, historial |
 | `periods/?period=YYYY-MM` | Facturación del mes por cliente |
 | `preliquidations/` | Abrir la preliquidación de un cliente y periodo |
@@ -89,7 +100,7 @@ cd backend
 python manage.py migrate
 python manage.py seed_demo           # usuarios y tokens (cotizador)
 python manage.py seed_billing_demo   # dos clientes activos de ejemplo y un archivo de km con anomalías
-python manage.py test billing        # 35 pruebas
+python manage.py test billing        # 47 pruebas
 ```
 
 Abrir `http://localhost:3000/clients` y `http://localhost:3000/billing`. Enviar a aprobación con el usuario `comercial` y aprobar con `finanzas`.

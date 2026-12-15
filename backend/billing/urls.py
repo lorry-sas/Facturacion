@@ -9,6 +9,7 @@ urlpatterns = [
     path("clients/from-quote/", v.FromQuoteView.as_view(), name="billing-from-quote"),
     path("clients/<int:pk>/", v.ClientDetailView.as_view(), name="billing-client"),
     path("clients/<int:pk>/vehicles/", v.VehiclesView.as_view(), name="billing-vehicles"),
+    path("clients/<int:pk>/vehicles/lcc/", v.VehiclesLccView.as_view(), name="billing-vehicles-lcc"),
     path("clients/<int:pk>/vehicles/template/", v.VehiclesTemplateView.as_view(), name="billing-vehicles-template"),
     path("clients/<int:pk>/vehicles/upload/", v.VehiclesUploadView.as_view(), name="billing-vehicles-upload"),
     path("clients/<int:pk>/activate/", v.ActivateView.as_view(), name="billing-activate"),

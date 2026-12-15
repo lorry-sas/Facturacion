@@ -132,11 +132,32 @@ class VehiclesView(APIView):
         s = VehiclesSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         try:
-            result = services.set_vehicles(c, s.validated_data["vehicles"], request.user, version=s.validated_data.get("version"))
+            source = s.validated_data.get("source")
+            origin = {"lcc": services.fleet_provider_info()["name"] or "Lorry Control Center", "file": "archivo"}.get(source, "")
+            result = services.set_vehicles(c, s.validated_data["vehicles"], request.user, version=s.validated_data.get("version"),
+                                           origin=origin, synced=source == "lcc")
         except services.BusinessError as e:
             return _error(e)
         c.refresh_from_db()
         return Response({**result, "version": c.version})
+
+
+class VehiclesLccView(APIView):
+    """The fleet as Lorry Control Center reports it, for the user to check; nothing is saved here."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        c = get_object_or_404(Client, pk=pk)
+        try:
+            r = services.fleet_from_lcc(c)
+        except services.BusinessError as e:
+            return _error(e)
+        return Response({
+            "vehicles": [{"plate": v["plate"], "type": v["vehicle_type"], "tires": v["tires"]} for v in r["vehicles"]],
+            "unmatched": r["unmatched"], "duplicates": r["duplicates"], "added": r["added"], "removed": r["removed"],
+            "changed": r["changed"], "provider": r["provider"], "simulated": r["simulated"],
+        })
 
 
 class VehiclesTemplateView(APIView):

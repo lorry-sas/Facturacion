@@ -3,7 +3,7 @@
 // exactly like the quoting module; the module does not handle login.
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { ApiError, type ApiConfig } from '../quoting/api';
-import type { AcceptedQuote, BillingUser, ClientConditions, ClientDetail, ClientSummary, HistoryEvent, OverviewRow,
+import type { AcceptedQuote, BillingUser, ClientConditions, ClientDetail, ClientSummary, HistoryEvent, LccFleet, OverviewRow,
   Preliquidation, ReadingChange, Vehicle } from './types';
 
 function errorMessage(body: unknown, status: number): string {
@@ -63,8 +63,9 @@ export function createBillingApi(cfg: ApiConfig) {
     acceptedQuotes: () => request<AcceptedQuote[]>('/clients/from-quote/'),
     createFromQuote: (quote: number) => post<ClientDetail>('/clients/from-quote/', { quote }),
     vehicles: (id: number) => request<{ version: number; vehicles: Vehicle[] }>(`/clients/${id}/vehicles/`),
-    saveVehicles: (id: number, vehicles: Vehicle[], version: number) =>
-      put<{ vehicles: number; removed: number; version: number }>(`/clients/${id}/vehicles/`, { vehicles, version }),
+    saveVehicles: (id: number, vehicles: Vehicle[], version: number, source: 'lcc' | 'file' | 'manual' = 'manual') =>
+      put<{ vehicles: number; removed: number; version: number }>(`/clients/${id}/vehicles/`, { vehicles, version, source }),
+    fleetFromLcc: (id: number) => request<LccFleet>(`/clients/${id}/vehicles/lcc/`),
     readFleetFile: (id: number, f: File) => upload<{ vehicles: Vehicle[] }>(`/clients/${id}/vehicles/upload/`, f),
     fleetTemplate: (id: number) => file(`/clients/${id}/vehicles/template/`),
     activate: (id: number, version: number) => post<ClientDetail>(`/clients/${id}/activate/`, { version }),

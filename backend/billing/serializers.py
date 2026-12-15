@@ -11,7 +11,7 @@ from .models import BillingEvent, Client, KmReading, Preliquidation, TariffLine
 
 CLIENT_FIELDS = {
     # api key: model field
-    "name": "name", "taxId": "tax_id", "city": "city", "address": "address", "sector": "sector",
+    "name": "name", "taxId": "tax_id", "lccClientId": "lcc_client_id", "city": "city", "address": "address", "sector": "sector",
     "contractSignedOn": "contract_signed_on", "contacts": "contacts",
     "scheme": "scheme", "softwarePct": "software_pct", "financeApprovedScheme": "finance_approved_scheme",
     "vatRate": "vat_rate", "kmSource": "km_source", "startDate": "start_date", "termMonths": "term_months",
@@ -54,6 +54,7 @@ class LineSerializer(serializers.Serializer):
 class ClientWriteSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=200)
     taxId = serializers.CharField(max_length=20, source="tax_id")
+    lccClientId = serializers.CharField(max_length=40, allow_blank=True, required=False, source="lcc_client_id")
     city = serializers.CharField(max_length=80, allow_blank=True, required=False)
     address = serializers.CharField(max_length=200, allow_blank=True, required=False)
     sector = serializers.CharField(max_length=40, allow_blank=True, required=False)
@@ -149,6 +150,8 @@ def client_detail(c: Client) -> dict:
         "salesRep": display_name(c.sales_rep), "billingStartedOn": c.billing_started_on.isoformat() if c.billing_started_on else None,
         "activatedBy": display_name(c.activated_by), "activatedAt": c.activated_at.isoformat() if c.activated_at else None,
         "lines": [line_data(x) for x in c.lines.all()], "vehicleCount": c.vehicles.count(),
+        "fleetSyncedAt": c.fleet_synced_at.isoformat() if c.fleet_synced_at else None,
+        "fleetProvider": services.fleet_provider_info(),
         "readiness": services.readiness(c), "estimate": estimate_data(services.estimate(c)),
         "firstPeriod": None if not info else {"period": info["period"], "from": info["from"].isoformat(), "to": info["to"].isoformat(),
                                               "issue": info["issue"].isoformat(), "due": info["due"].isoformat()},
@@ -165,6 +168,8 @@ class VehicleInSerializer(serializers.Serializer):
 class VehiclesSerializer(serializers.Serializer):
     vehicles = VehicleInSerializer(many=True)
     version = serializers.IntegerField(required=False)
+    # "lcc": the vehicles come from the Lorry Control Center preview (records the sync); "file" or "manual" otherwise.
+    source = serializers.ChoiceField(choices=["lcc", "file", "manual"], required=False, default="manual")
 
 
 class EventSerializer(serializers.ModelSerializer):

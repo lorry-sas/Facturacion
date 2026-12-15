@@ -10,7 +10,7 @@ import VehicleEditor from './VehicleEditor';
 
 const BLANK_CONTACT = { name: '', title: '', phone: '', email: '' };
 const BLANK: ClientConditions = {
-  name: '', taxId: '', city: '', address: '', sector: '', contractSignedOn: null,
+  name: '', taxId: '', lccClientId: '', city: '', address: '', sector: '', contractSignedOn: null,
   contacts: { operations: { ...BLANK_CONTACT }, billing: { ...BLANK_CONTACT }, collections: { ...BLANK_CONTACT } },
   scheme: 'standard', softwarePct: 20, financeApprovedScheme: false, vatRate: 19, kmSource: 'gps', startDate: null,
   termMonths: 36, renewalMonths: 12, noticeDays: 30, ipcMonth: 1, cutoff: 'end', invoiceDays: 10, paymentDays: 30,
@@ -157,6 +157,7 @@ export default function ClientEditor({ id }: { id: number | null }) {
                 <div className="lb-grid">
                   <Text label="Razón social" value={form.name} onChange={v => set('name', v)} />
                   <Text label="NIT" help="Con dígito de verificación" value={form.taxId} onChange={v => set('taxId', v)} disabled={active} />
+                  <Text label="Código en Lorry Control Center" help="Opcional: si se deja vacío, la flota se busca por NIT" value={form.lccClientId} onChange={v => set('lccClientId', v)} />
                   <Text label="Ciudad" value={form.city} onChange={v => set('city', v)} />
                   <Text label="Dirección" value={form.address} onChange={v => set('address', v)} />
                   <Select label="Sector" value={form.sector} onChange={v => set('sector', v)} options={[['', 'Selecciona'], ...SECTORS.map(s => [s, s] as [string, string])]} />

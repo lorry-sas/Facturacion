@@ -73,6 +73,9 @@ class Client(models.Model):
     invoice_notes = models.TextField(blank=True)
 
     billing_started_on = models.DateField(null=True, blank=True)
+    # Lorry Control Center: code of the client there (empty: it is found by NIT) and last fleet update from it.
+    lcc_client_id = models.CharField(max_length=40, blank=True)
+    fleet_synced_at = models.DateTimeField(null=True, blank=True)
     activated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                                      related_name="+")
     activated_at = models.DateTimeField(null=True, blank=True)

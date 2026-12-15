@@ -71,3 +71,7 @@
 .lorry-ui .lb-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); font-size: 13px; }
 .lorry-ui .lb-history time { display: block; font-size: 11px; color: var(--ink-subtle); }
 .lorry-ui .lb-sticky { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-4); background: var(--surface-card); border-radius: var(--radius-lg); box-shadow: var(--shadow-toast); }
+
+/* Fleet from Lorry Control Center: changes against the saved fleet */
+.lorry-ui .lb-sync { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 8px 0 12px; display: grid; gap: 6px; }
+.lorry-ui .lb-sync ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
