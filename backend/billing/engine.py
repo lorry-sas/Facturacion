@@ -210,7 +210,7 @@ def analyze(*, period: dict, source: str, terms: dict, lines: list[dict], vehicl
     """Full preliquidation of a month.
 
     ``terms``: scheme, softwarePct, vatRate, kmFrom/kmTo/kmStep, maxKmPerDay, deviationPct, noSignalDays,
-    withholdingPct, icaPerMille, vatWithholdingPct.
+    withholdingPct, icaPerMille, vatWithholdingPct, takeOrPayKm (minimum fleet average km per tire; 0 = none).
     ``lines``: tariff lines ``{id, label, size, kind, tires, kmPerMonth, rates: {"2000": "38.5"}}``.
     ``vehicles``: ``{plate, type, tires: {"<line id>": count}}``.
     ``readings``: the month's km per plate (``plate, km, odometerStart, odometerEnd, days, noSignalDays,
@@ -253,7 +253,12 @@ def analyze(*, period: dict, source: str, terms: dict, lines: list[dict], vehicl
     fleet_tires = sum(r["tires"] for r in rows)
     fleet_tire_km = sum((r["billableKm"] * r["tires"] for r in rows), ZERO)
     fleet_avg = fleet_tire_km / fleet_tires if fleet_tires else ZERO
-    row_km = table_row(steps, float(fleet_avg)) if fleet_tire_km > 0 else None
+    # Take or pay: if the fleet average stays below the contracted minimum, the month is billed as if every tire
+    # had run the minimum (row of the minimum, each line its tires x minimum). There is no minimum per vehicle.
+    minimum = dec(terms.get("takeOrPayKm"))
+    take_or_pay = minimum > 0 and fleet_tires > 0 and fleet_avg < minimum
+    billed_avg = minimum if take_or_pay else fleet_avg
+    row_km = table_row(steps, float(billed_avg)) if fleet_tire_km > 0 or take_or_pay else None
 
     line_out, missing_rates = [], 0
     for line in lines:
@@ -265,13 +270,14 @@ def analyze(*, period: dict, source: str, terms: dict, lines: list[dict], vehicl
             tire_km += r["billableKm"] * n
         if not tires:
             continue
-        rate = rate_at(line.get("rates") or {}, row_km) if tire_km > 0 else None
-        if tire_km > 0 and row_km is not None and rate is None:
+        billed = minimum * tires if take_or_pay else tire_km
+        rate = rate_at(line.get("rates") or {}, row_km) if billed > 0 else None
+        if billed > 0 and row_km is not None and rate is None:
             missing_rates += 1
-        subtotal = rate * tire_km if rate else ZERO
+        subtotal = rate * billed if rate else ZERO
         line_out.append({"id": line["id"], "label": line.get("label") or "", "size": line.get("size") or "",
-                         "kind": line.get("kind") or "", "tires": tires, "tireKm": tire_km,
-                         "avgKm": tire_km / tires, "rate": rate, "subtotal": subtotal})
+                         "kind": line.get("kind") or "", "tires": tires, "tireKm": billed, "measuredTireKm": tire_km,
+                         "avgKm": billed / tires, "rate": rate, "subtotal": subtotal})
 
     invoice = invoice_amounts(sum((x["subtotal"] for x in line_out), ZERO), terms)
     plates = {v["plate"] for v in vehicles}
@@ -284,6 +290,8 @@ def analyze(*, period: dict, source: str, terms: dict, lines: list[dict], vehicl
     return {
         "rows": rows, "lines": line_out, "outside": outside, "count": count, "steps": steps,
         "fleetTires": fleet_tires, "fleetTireKm": fleet_tire_km, "fleetAvgKm": fleet_avg, "tableRow": row_km,
+        "takeOrPay": take_or_pay, "takeOrPayKm": minimum, "billedAvgKm": billed_avg,
+        "billedTireKm": sum((x["tireKm"] for x in line_out), ZERO),
         "missingRates": missing_rates, "totalKm": sum((r["billableKm"] for r in rows), ZERO),
         "billedVehicles": sum(r["billableKm"] > 0 for r in rows), "vehicles": len(rows), **invoice,
     }
@@ -311,10 +319,14 @@ def estimate(terms: dict, lines: list[dict]) -> dict:
     tires = sum(int(x.get("tires") or 0) for x in lines)
     tire_km = sum(Decimal(int(x.get("tires") or 0)) * dec(x.get("kmPerMonth")) for x in lines)
     avg = tire_km / tires if tires else ZERO
-    row = table_row(steps, float(avg)) if tire_km > 0 else None
+    minimum = dec(terms.get("takeOrPayKm"))
+    take_or_pay = minimum > 0 and tires > 0 and avg < minimum
+    row = table_row(steps, float(minimum if take_or_pay else avg)) if tire_km > 0 or take_or_pay else None
     subtotal, missing = ZERO, 0
     for x in lines:
         n, km = int(x.get("tires") or 0), dec(x.get("kmPerMonth"))
+        if take_or_pay:
+            km = minimum
         if not n or km <= 0:
             continue
         rate = rate_at(x.get("rates") or {}, row)
@@ -323,4 +335,4 @@ def estimate(terms: dict, lines: list[dict]) -> dict:
         else:
             subtotal += rate * n * km
     return {"steps": steps, "tires": tires, "tireKm": tire_km, "fleetAvgKm": avg, "tableRow": row,
-            "missingRates": missing, **invoice_amounts(subtotal, terms)}
+            "takeOrPay": take_or_pay, "takeOrPayKm": minimum, "missingRates": missing, **invoice_amounts(subtotal, terms)}

@@ -102,7 +102,7 @@ class Client(models.Model):
             "kmFrom": self.km_from, "kmTo": self.km_to, "kmStep": self.km_step,
             "maxKmPerDay": self.max_km_per_day, "deviationPct": self.deviation_pct, "noSignalDays": self.no_signal_days,
             "withholdingPct": self.withholding_pct, "icaPerMille": self.ica_per_mille,
-            "vatWithholdingPct": self.vat_withholding_pct,
+            "vatWithholdingPct": self.vat_withholding_pct, "takeOrPayKm": self.take_or_pay_km,
         }
 
 

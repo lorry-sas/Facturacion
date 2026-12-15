@@ -512,9 +512,10 @@ def _summary(p: Preliquidation, a: dict) -> dict:
     return {
         "period": p.period, "from": p.date_from.isoformat(), "to": p.date_to.isoformat(), "source": p.source,
         "lines": [{"id": x["id"], "label": x["label"], "tires": x["tires"], "tireKm": int(x["tireKm"]),
-                   "rate": str(x["rate"]) if x["rate"] is not None else None, "subtotal": money(x["subtotal"])} for x in a["lines"]],
+                   "measuredTireKm": int(x["measuredTireKm"]), "rate": str(x["rate"]) if x["rate"] is not None else None, "subtotal": money(x["subtotal"])} for x in a["lines"]],
         "fleetTires": a["fleetTires"], "fleetTireKm": int(a["fleetTireKm"]), "fleetAvgKm": float(round(a["fleetAvgKm"], 2)),
         "tableRow": a["tableRow"], "totalKm": int(a["totalKm"]), "vehicles": a["vehicles"], "billedVehicles": a["billedVehicles"],
+        "takeOrPay": a["takeOrPay"], "takeOrPayKm": int(a["takeOrPayKm"]), "billedAvgKm": float(round(a["billedAvgKm"], 2)),
         "softwareShare": float(a["softwareShare"]),
         **{k: money(a[k]) for k in ("subtotal", "software", "cpk", "vat", "total", "withholding", "ica", "vatWithholding", "net")},
         "terms": {k: str(v) for k, v in p.client.terms().items()},
@@ -596,6 +597,7 @@ def _emit_approved(p: Preliquidation) -> None:
                    "notes": c.invoice_notes},
         "issueDate": info["issue"].isoformat(), "dueDate": info["due"].isoformat(),
         "lines": s["lines"], "fleetAvgKm": s["fleetAvgKm"], "tableRow": s["tableRow"],
+        "takeOrPay": s.get("takeOrPay", False), "takeOrPayKm": s.get("takeOrPayKm", 0), "billedAvgKm": s.get("billedAvgKm", s["fleetAvgKm"]),
         "amounts": {k: s[k] for k in ("subtotal", "cpk", "software", "vat", "total", "withholding", "ica", "vatWithholding", "net")},
         "vatRate": str(c.vat_rate),
     }

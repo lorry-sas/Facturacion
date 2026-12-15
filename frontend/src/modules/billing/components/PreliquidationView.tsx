@@ -214,11 +214,12 @@ export default function PreliquidationView({ id }: { id: number }) {
                 <small>{int(a.fleetTireKm)} km-llanta ÷ {int(a.fleetTires)} llantas (incluye vehículos sin recorrido)</small></div>
               <div><span>Fila</span><b>{a.tableRow != null ? int(a.tableRow) : '—'}</b></div>
             </div>
+            {a.takeOrPay && <p className="lq-msg err">Take or pay: el promedio real ({int(a.fleetAvgKm)} km/llanta) no llegó al mínimo pactado de {int(a.takeOrPayKm ?? 0)} km/llanta. Se factura el mínimo: {int(a.fleetTires)} llantas × {int(a.takeOrPayKm ?? 0)} km con la tarifa de la fila {a.tableRow != null ? int(a.tableRow) : '—'}.</p>}
             <div className="lr-table-wrap">
               <table className="lr-table">
                 <thead><tr><th>Línea</th><th className="lr-num">Subtotal</th></tr></thead>
                 <tbody>{a.lines.length ? a.lines.map(x => (
-                  <tr key={x.id}><td className="lq-wrap">{x.label}<div className="lq-help">{int(x.tireKm)} km-llanta × {x.rate != null ? dec2(+x.rate) : '—'} · {int(x.tires)} llantas</div></td>
+                  <tr key={x.id}><td className="lq-wrap">{x.label}<div className="lq-help">{int(x.tireKm)} km-llanta × {x.rate != null ? dec2(+x.rate) : '—'} · {int(x.tires)} llantas{a.takeOrPay && x.measuredTireKm != null && ` · recorrió ${int(x.measuredTireKm)}`}</div></td>
                     <td className="lr-num">{money(x.subtotal)}</td></tr>))
                   : <tr><td colSpan={2} className="lq-empty">Sin km facturables.</td></tr>}</tbody>
               </table>

@@ -124,6 +124,7 @@ def line_data(x: TariffLine) -> dict:
 
 def estimate_data(e: dict) -> dict:
     return {"tires": e["tires"], "tireKm": num(e["tireKm"]), "fleetAvgKm": num(e["fleetAvgKm"]), "tableRow": e["tableRow"],
+            "takeOrPay": e["takeOrPay"], "takeOrPayKm": num(e["takeOrPayKm"]),
             "missingRates": e["missingRates"], "steps": e["steps"],
             **{k: E.pesos(e[k]) for k in ("subtotal", "software", "cpk", "vat", "total", "withholding", "ica", "vatWithholding", "net")}}
 
@@ -218,9 +219,10 @@ def preliquidation_detail(p: Preliquidation, user=None) -> dict:
     frozen = p.summary if p.status == "approved" else None
     live = {
         "lines": [{"id": x["id"], "label": x["label"], "tires": x["tires"], "tireKm": num(x["tireKm"]),
-                   "rate": num(x["rate"]), "subtotal": E.pesos(x["subtotal"])} for x in a["lines"]],
+                   "measuredTireKm": num(x["measuredTireKm"]), "rate": num(x["rate"]), "subtotal": E.pesos(x["subtotal"])} for x in a["lines"]],
         "fleetTires": a["fleetTires"], "fleetTireKm": num(a["fleetTireKm"]), "fleetAvgKm": num(a["fleetAvgKm"]),
         "tableRow": a["tableRow"], "totalKm": num(a["totalKm"]), "vehicles": a["vehicles"], "billedVehicles": a["billedVehicles"],
+        "takeOrPay": a["takeOrPay"], "takeOrPayKm": num(a["takeOrPayKm"]), "billedAvgKm": num(a["billedAvgKm"]),
         "softwareShare": num(a["softwareShare"]),
         **{k: E.pesos(a[k]) for k in ("subtotal", "software", "cpk", "vat", "total", "withholding", "ica", "vatWithholding", "net")},
     }

@@ -13,8 +13,9 @@ Módulo de facturación automática de Lorry Control Center (Django + Next.js): 
 1. km-llanta de cada vehículo = km recorridos × llantas del vehículo.
 2. **Km promedio de la flota** = Σ km-llanta ÷ total de llantas de la flota (los vehículos que no recorrieron cuentan con 0 km).
 3. Ese promedio elige **una sola fila** de la tabla: el mayor escalón que no supera el promedio (por debajo de la tabla se usa la primera fila; por encima, la última).
-4. Cada línea (medida y tipo) factura sus km-llanta × su tarifa en esa fila.
-5. IVA sobre la parte CPK; en el esquema preferencial la porción de software va sin IVA. Retención en la fuente, ReteICA y ReteIVA según el cliente.
+4. Cada línea (medida y tipo) factura sus km-llanta × su tarifa en esa fila. Cada vehículo cuenta solo los km que recorrió: no hay mínimo por vehículo, y uno que no recorrió no suma km. Cabezote y remolque son dos vehículos, cada uno con sus llantas.
+5. **Take or pay.** Si el cliente tiene un promedio mínimo de flota pactado y el promedio del mes queda por debajo, se factura como si cada llanta hubiera recorrido el mínimo: la fila es la del mínimo y cada línea cobra sus llantas × el mínimo. Ejemplo: 40 llantas (8 originales y 32 reencauchadas), mínimo 4.000 km y promedio real 3.000 km → se cobran 8 × 4.000 km-llanta con la tarifa original de la fila 4.000 y 32 × 4.000 con la de reencauche de esa fila.
+6. IVA sobre la parte CPK; en el esquema preferencial la porción de software va sin IVA. Retención en la fuente, ReteICA y ReteIVA según el cliente.
 
 ## Estructura
 
@@ -88,7 +89,7 @@ cd backend
 python manage.py migrate
 python manage.py seed_demo           # usuarios y tokens (cotizador)
 python manage.py seed_billing_demo   # dos clientes activos de ejemplo y un archivo de km con anomalías
-python manage.py test billing        # 31 pruebas
+python manage.py test billing        # 35 pruebas
 ```
 
 Abrir `http://localhost:3000/clients` y `http://localhost:3000/billing`. Enviar a aprobación con el usuario `comercial` y aprobar con `finanzas`.

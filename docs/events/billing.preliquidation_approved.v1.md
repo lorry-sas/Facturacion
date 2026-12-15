@@ -19,8 +19,9 @@ Same transactional outbox as the onboarding events: rows of `quoting_integration
 | `client.invoiceEmail` | string | E-mail registered with the DIAN to receive the invoice. |
 | `client.purchaseOrder` / `.costCenter` / `.notes` | string | To print on the invoice (empty if not required). |
 | `issueDate` / `dueDate` | string (date) | Issue date (cutoff + days) and due date (issue + payment days). |
-| `fleetAvgKm` / `tableRow` | string / integer | Fleet average km per tire (Σ km × tires ÷ all tires) and the tariff-table row it selects. |
-| `lines[]` | array | One per tariff line: `label`, `size`, `kind`, `tires`, `tireKm`, `rate` (per tire-km, before VAT), `subtotal`. |
+| `fleetAvgKm` / `tableRow` | number / integer | Fleet average km per tire actually run (Σ km × tires ÷ all tires) and the tariff-table row used. |
+| `takeOrPay` / `takeOrPayKm` / `billedAvgKm` | boolean / integer / number | Take or pay: when the fleet average is below the contracted minimum (`takeOrPayKm`, 0 = none), the month is billed as if every tire had run the minimum: `billedAvgKm` is then the minimum, `tableRow` is the row of the minimum and each line's `tireKm` is its tires × minimum. Otherwise `billedAvgKm` = `fleetAvgKm`. |
+| `lines[]` | array | One per tariff line: `label`, `tires`, `tireKm` (billed), `measuredTireKm` (actually run), `rate` (per tire-km, before VAT), `subtotal`. |
 | `amounts` | object | Integers in pesos: `subtotal`, `cpk`, `software` (part without VAT in the preferential scheme), `vat`, `total`, `withholding`, `ica`, `vatWithholding`, `net`. |
 | `vatRate` | string | VAT rate (%) applied to the `cpk` part. |
 
@@ -34,9 +35,9 @@ Same transactional outbox as the onboarding events: rows of `quoting_integration
   "client": {"id": 1, "name": "Transportes del Caribe", "taxId": "900.111.222-5", "invoiceEmail": "facturas@caribe.co",
              "purchaseOrder": "", "costCenter": "", "notes": ""},
   "issueDate": "2026-12-10", "dueDate": "2027-01-09",
-  "fleetAvgKm": "5087.61", "tableRow": 5000,
-  "lines": [{"label": "295/80R22.5 · Original", "size": "295/80R22.5", "kind": "original", "tires": 716,
-             "tireKm": 3642010, "rate": "29.50", "subtotal": 107439295}],
+  "fleetAvgKm": 5087.61, "tableRow": 5000, "takeOrPay": false, "takeOrPayKm": 0, "billedAvgKm": 5087.61,
+  "lines": [{"id": 1, "label": "295/80R22.5 · Original", "tires": 716,
+             "tireKm": 3642010, "measuredTireKm": 3642010, "rate": "29.50", "subtotal": 107439295}],
   "amounts": {"subtotal": 342046276, "cpk": 342046276, "software": 0, "vat": 64988792, "total": 407035068,
               "withholding": 13681851, "ica": 3304167, "vatWithholding": 0, "net": 390049050},
   "vatRate": "19.00"

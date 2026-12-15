@@ -113,10 +113,13 @@ export default function ClientEditor({ id }: { id: number | null }) {
     const tires = form.lines.reduce((s, l) => s + (+l.tires || 0), 0);
     const km = form.lines.reduce((s, l) => s + (+l.tires || 0) * (+l.kmPerMonth || 0), 0);
     const avg = tires ? km / tires : 0;
+    const minimum = +form.takeOrPayKm || 0;
+    const takeOrPay = minimum > 0 && tires > 0 && avg < minimum;
+    const base = takeOrPay ? minimum : avg;
     let row: number | null = null;
-    if (km > 0 && ks.length) { row = ks[0]; ks.forEach(k => { if (k <= avg) row = k; }); }
-    return { tires, avg, row };
-  }, [form.lines, ks]);
+    if ((km > 0 || takeOrPay) && ks.length) { row = ks[0]; ks.forEach(k => { if (k <= base) row = k; }); }
+    return { tires, avg, row, takeOrPay, minimum };
+  }, [form.lines, form.takeOrPayKm, ks]);
 
   if (id && !detail) return <Shell section="clients"><Message msg={msg} />{!msg && <p className="lq-empty">Cargando…</p>}</Shell>;
 
@@ -212,8 +215,9 @@ export default function ClientEditor({ id }: { id: number | null }) {
                   <Num label="Reinstalación del servicio" unit="$" value={form.reinstallFee} onChange={v => set('reinstallFee', v)} />
                   <Num label="Multa por GPS desconectado" unit="$" value={form.gpsPenalty} onChange={v => set('gpsPenalty', v)} />
                   <Num label="Cláusula penal" unit="%" value={form.penaltyPct} onChange={v => set('penaltyPct', v)} />
-                  <Num label="Km mínimos por llanta (take or pay)" unit="km" value={form.takeOrPayKm} onChange={v => set('takeOrPayKm', v)} />
+                  <Num label="Promedio mínimo de la flota (take or pay)" unit="km/llanta" value={form.takeOrPayKm} onChange={v => set('takeOrPayKm', v)} />
                 </div>
+                <p className="lq-note">Take or pay: si el km promedio de la flota en el mes queda por debajo de este mínimo, se factura como si cada llanta hubiera recorrido el mínimo, con la tarifa de su fila. No hay mínimo por vehículo: un vehículo que no recorrió no suma km. 0 = sin mínimo.</p>
               </section>
               <section className="lr-card">
                 <h2 className="lr-card-title">Validación De Kilómetros</h2>
@@ -256,7 +260,8 @@ export default function ClientEditor({ id }: { id: number | null }) {
                 </div>
                 <div className="lb-fleet">
                   <div><span>Km promedio de la flota (contrato)</span><b>{fleet.avg ? `${int(fleet.avg)} km/llanta` : '—'}</b>
-                    <small>Suma de (llantas × km) de cada línea ÷ {int(fleet.tires)} llantas. Cada mes se usa el promedio real de la flota.</small></div>
+                    <small>Suma de (llantas × km) de cada línea ÷ {int(fleet.tires)} llantas. Cada mes se usa el promedio real de la flota.
+                      {fleet.takeOrPay && ` Está por debajo del mínimo de ${int(fleet.minimum)} km/llanta: se factura el mínimo (take or pay).`}</small></div>
                   <div><span>Fila aplicada</span><b>{fleet.row != null ? `${int(fleet.row)} km` : '—'}</b></div>
                 </div>
                 <p className="lq-note">Tarifa por km-llanta antes de IVA. Por debajo de {int(ks[0] ?? 0)} km se cobra la primera fila y por encima de {int(ks[ks.length - 1] ?? 0)} km la última. Todas las líneas usan la misma fila: la del km promedio de la flota.</p>
@@ -337,7 +342,7 @@ export default function ClientEditor({ id }: { id: number | null }) {
             <section className="lr-card" aria-labelledby="est">
               <h2 className="lr-card-title" id="est">Factura Mensual Estimada</h2>
               <div className="lb-inv-head"><b>{money(detail.estimate.total)}</b>
-                <span>{detail.estimate.tires ? `${int(detail.estimate.tires)} llantas · ${int(detail.estimate.fleetAvgKm)} km/llanta · fila ${detail.estimate.tableRow != null ? int(detail.estimate.tableRow) : '—'}` : 'Sin flota con tarifa'}{detail.estimate.missingRates ? ' · faltan tarifas' : ''}</span></div>
+                <span>{detail.estimate.tires ? `${int(detail.estimate.tires)} llantas · ${int(detail.estimate.fleetAvgKm)} km/llanta · fila ${detail.estimate.tableRow != null ? int(detail.estimate.tableRow) : '—'}` : 'Sin flota con tarifa'}{detail.estimate.takeOrPay ? ` · take or pay ${int(detail.estimate.takeOrPayKm ?? 0)} km` : ''}{detail.estimate.missingRates ? ' · faltan tarifas' : ''}</span></div>
               <InvoiceLines a={detail.estimate} scheme={detail.scheme} vatRate={detail.vatRate} withholdingPct={detail.withholdingPct}
                 icaPerMille={detail.icaPerMille} vatWithholdingPct={detail.vatWithholdingPct} softwareShare={detail.scheme === 'preferential' ? detail.softwarePct / 100 : 0} />
               {detail.firstPeriod && <div className="lb-dates">

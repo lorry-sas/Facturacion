@@ -47,6 +47,7 @@ export interface Amounts {
 
 export interface Estimate extends Amounts {
   tires: number; tireKm: number; fleetAvgKm: number; tableRow: number | null; missingRates: number; steps: number[];
+  takeOrPay?: boolean; takeOrPayKm?: number;
 }
 
 export interface ClientDetail extends ClientConditions {
@@ -85,9 +86,11 @@ export interface PreliqRow {
 }
 
 export interface PreliqAmounts extends Amounts {
-  lines: { id: number; label: string; tires: number; tireKm: number; rate: number | string | null; subtotal: number }[];
+  lines: { id: number; label: string; tires: number; tireKm: number; measuredTireKm?: number; rate: number | string | null; subtotal: number }[];
   fleetTires: number; fleetTireKm: number; fleetAvgKm: number; tableRow: number | null; totalKm: number;
   vehicles: number; billedVehicles: number; softwareShare: number;
+  /** Absent in preliquidations approved before take or pay existed. */
+  takeOrPay?: boolean; takeOrPayKm?: number; billedAvgKm?: number;
 }
 
 export interface Preliquidation {

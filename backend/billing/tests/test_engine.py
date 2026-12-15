@@ -80,6 +80,22 @@ class FleetAverage(SimpleTestCase):
         self.assertEqual((retread["tireKm"], retread["rate"], retread["subtotal"]), (128000, Decimal(12), Decimal(1536000)))
         self.assertEqual(a["subtotal"], 2336000)
 
+    def test_each_vehicle_bills_its_own_km_not_the_fleet_average(self):
+        # The average only picks the row; a vehicle that ran 10 km bills 10 km × its tires at that row's rate.
+        vs = [vehicle("AAA001"), vehicle("AAA002"), vehicle("AAA003"), vehicle("LOW010")]
+        full = [{"plate": "AAA001", "km": 10000}, {"plate": "AAA002", "km": 10000}, {"plate": "AAA003", "km": 10000}]
+        a = analyze(vs, full + [{"plate": "LOW010", "km": 10}])
+        self.assertEqual(a["fleetAvgKm"], Decimal("7502.5"))  # (3 × 10 000 + 10) × 10 tires / 40 tires
+        self.assertEqual(a["tableRow"], 7000)
+        original, retread = a["lines"]
+        self.assertEqual(original["tireKm"], 2 * (30000 + 10))
+        self.assertEqual(retread["tireKm"], 8 * (30000 + 10))
+        self.assertEqual(a["subtotal"], 2 * 30010 * 16 + 8 * 30010 * 8)
+        # LOW010 adds 2 × 10 × 16 + 8 × 10 × 8 = $960, not 7 502.5 km per tire.
+        without = analyze(vs[:3], full, terms={**TERMS, "kmTo": 7000})  # same row 7000 without LOW010
+        self.assertEqual(without["tableRow"], 7000)
+        self.assertEqual(a["subtotal"] - without["subtotal"], 960)
+
     def test_excluded_vehicle_counts_its_tires_with_zero_km(self):
         vehicles = [vehicle("AAA111"), vehicle("BBB222")]
         readings = [{"plate": "AAA111", "km": 8000},
@@ -97,6 +113,38 @@ class FleetAverage(SimpleTestCase):
         a = E.analyze(period=PERIOD, source="gps", terms=TERMS, lines=lines, vehicles=[vehicle("AAA111")],
                       readings=[{"plate": "AAA111", "km": 5000}], history=[], previous=None)
         self.assertEqual(a["missingRates"], 1)
+
+
+class TakeOrPay(SimpleTestCase):
+    # 4 vehicles x (2 original + 8 retread) = 40 tires; two ran 6 000 km and two did not move: average 3 000.
+    VEHICLES = [vehicle("AAA001"), vehicle("AAA002"), vehicle("AAA003"), vehicle("AAA004")]
+    READINGS = [{"plate": "AAA001", "km": 6000}, {"plate": "AAA002", "km": 6000},
+                {"plate": "AAA003", "km": 0}, {"plate": "AAA004", "km": 0}]
+
+    def test_fleet_below_the_minimum_bills_the_minimum_at_its_row(self):
+        a = analyze(self.VEHICLES, self.READINGS, terms={**TERMS, "takeOrPayKm": 4000})
+        self.assertEqual(a["fleetAvgKm"], 3000)
+        self.assertTrue(a["takeOrPay"])
+        self.assertEqual(a["tableRow"], 4000)
+        original, retread = a["lines"]
+        self.assertEqual((original["tireKm"], original["measuredTireKm"]), (8 * 4000, 2 * 12000))
+        self.assertEqual((retread["tireKm"], retread["measuredTireKm"]), (32 * 4000, 8 * 12000))
+        self.assertEqual(a["subtotal"], 8 * 4000 * 25 + 32 * 4000 * 12)
+        self.assertEqual(a["billedTireKm"], 40 * 4000)
+
+    def test_fleet_at_or_above_the_minimum_bills_what_each_vehicle_ran(self):
+        a = analyze(self.VEHICLES, self.READINGS, terms={**TERMS, "takeOrPayKm": 3000})
+        self.assertFalse(a["takeOrPay"])
+        self.assertEqual(a["tableRow"], 3000)
+        self.assertEqual(a["subtotal"], 2 * 12000 * 30 + 8 * 12000 * 15)  # vehicles without km add nothing
+        self.assertEqual(analyze(self.VEHICLES, self.READINGS)["subtotal"], a["subtotal"])  # no minimum
+
+    def test_estimate_applies_the_minimum_to_the_contracted_fleet(self):
+        lines = [{**LINES[0], "tires": 8, "kmPerMonth": 3000}, {**LINES[1], "tires": 32, "kmPerMonth": 3000}]
+        e = E.estimate({**TERMS, "takeOrPayKm": 4000}, lines)
+        self.assertTrue(e["takeOrPay"])
+        self.assertEqual(e["tableRow"], 4000)
+        self.assertEqual(e["subtotal"], 8 * 4000 * 25 + 32 * 4000 * 12)
 
 
 class InvoiceAmounts(SimpleTestCase):
