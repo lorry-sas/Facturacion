@@ -11,7 +11,7 @@ from quoting.tests.test_api import API as QUOTING_API
 from quoting.tests.test_api import Base as QuotingBase
 
 API = "/api/billing"
-GPS = {"GPS_PROVIDER": "billing.gps.SimulatedProvider"}
+GPS = {"GPS_PROVIDER": "billing.integrations.gps.SimulatedProvider"}
 RATES_O = {"2000": 40, "3000": 30, "4000": 25, "5000": 20, "6000": 18, "7000": 16, "8000": 15}
 RATES_R = {"2000": 20, "3000": 15, "4000": 12, "5000": 10, "6000": 9, "7000": 8, "8000": 7}
 

@@ -2,8 +2,7 @@
 
 The real integration is a class with a ``fetch`` method, set in ``settings.BILLING["GPS_PROVIDER"]``. It must
 return, for each plate it knows, the km travelled between both dates (inclusive), the days with data, the days
-without signal and the highest daily km. Plates the platform does not know are simply left out; plates it
-reports that are not in the client's fleet are shown to the reviewer and not billed.
+without signal and the highest daily km.
 """
 from __future__ import annotations
 
@@ -13,7 +12,7 @@ import random
 
 from django.utils.module_loading import import_string
 
-from .conf import setting
+from ...conf import setting
 
 
 class GpsError(Exception):
@@ -36,8 +35,7 @@ def provider() -> GpsProvider | None:
 
 class SimulatedProvider(GpsProvider):
     """DEVELOPMENT ONLY: deterministic km per vehicle with injected anomalies (no data, zero km, a daily peak,
-    days without signal, km far above or below the expected, and a plate that is not in the fleet), to try
-    the review flow without a GPS platform."""
+    days without signal, km far above or below the expected, and a plate that is not in the fleet)."""
 
     name = "GPS simulado"
     simulated = True
@@ -79,6 +77,11 @@ class SimulatedProvider(GpsProvider):
                 with_data += 1
                 max_day = max(max_day, k)
             out.append({"plate": p, "km": km, "days": with_data, "noSignalDays": no_signal, "maxDayKm": max_day})
-        out.append({"plate": f"TMP{rnd.randint(100, 999)}", "km": rnd.randint(4200, 5700), "days": days,
-                    "noSignalDays": 0, "maxDayKm": 380})
+        out.append({
+            "plate": f"TMP{rnd.randint(100, 999)}",
+            "km": rnd.randint(4200, 5700),
+            "days": days,
+            "noSignalDays": 0,
+            "maxDayKm": 380,
+        })
         return out

@@ -8,7 +8,7 @@ from unittest import mock
 from django.core.management import call_command
 from django.test import SimpleTestCase, override_settings
 
-from billing import fleet
+from billing.integrations import lcc as fleet
 from billing.models import Client
 
 from .test_api import API, Base

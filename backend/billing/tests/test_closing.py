@@ -5,13 +5,18 @@ from django.core import mail
 from django.core.management import call_command
 from django.test import override_settings
 
-from billing import closing, fleet
+from billing.integrations import lcc as fleet
 from billing.models import BillingEvent, Client, Preliquidation
+from billing.services import closing_service as closing
 
 from .test_api import API, Base
 
-AUTO = {"GPS_PROVIDER": "billing.gps.SimulatedProvider", "FLEET_PROVIDER": "billing.fleet.SimulatedFleetProvider",
-        "CLOSE_NOTIFY": ["finanzas@lorry.la"], "CLOSE_APP_URL": "https://app.lorry.la/billing/"}
+AUTO = {
+    "GPS_PROVIDER": "billing.integrations.gps.SimulatedProvider",
+    "FLEET_PROVIDER": "billing.integrations.lcc.SimulatedFleetProvider",
+    "CLOSE_NOTIFY": ["finanzas@lorry.la"],
+    "CLOSE_APP_URL": "https://app.lorry.la/billing/",
+}
 DEC_2 = dt.date(2026, 12, 2)
 
 
