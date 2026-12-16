@@ -114,6 +114,7 @@ export interface Preliquidation {
   submittedBy: string; submittedAt: string | null; approvedBy: string; approvedAt: string | null;
   gpsAvailable: boolean; canApprove: boolean; history: HistoryEvent[];
   breakdown: { recipients: string[]; lastSent: { at: string; user: string; to: string[] } | null };
+  autoClose: { at: string; notes: string[]; todo: string[] } | null;
 }
 
 export interface OverviewRow {

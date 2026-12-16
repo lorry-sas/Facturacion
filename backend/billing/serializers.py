@@ -255,7 +255,16 @@ def preliquidation_detail(p: Preliquidation, user=None) -> dict:
         "canApprove": bool(user and user.has_perm("billing.approve_preliquidation")),
         "history": EventSerializer(p.events.select_related("user")[:50], many=True).data,
         "breakdown": _breakdown_info(p),
+        "autoClose": _auto_close_info(p),
     }
+
+
+def _auto_close_info(p: Preliquidation) -> dict | None:
+    last = p.events.filter(action="auto_close").first()
+    if not last:
+        return None
+    d = last.details or {}
+    return {"at": last.created_at.isoformat(), "notes": d.get("notes", []), "todo": d.get("todo", [])}
 
 
 def _breakdown_info(p: Preliquidation) -> dict:

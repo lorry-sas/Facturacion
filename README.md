@@ -9,6 +9,7 @@ Módulo de facturación automática de Lorry Control Center (Django + Next.js): 
 - **Preliquidación mensual.** Km por GPS (integración por proveedor) o por archivo .csv/.xlsx con plantilla. Marca los vehículos cuyos km no tienen sentido: sin datos, odómetro que retrocede, promedio o pico diario sobre el límite, sin movimiento, desviación frente al histórico o al contrato, días sin señal, odómetro que no coincide con el cierre anterior y placas fuera de la flota. Cada alerta se valida, ajusta o excluye con motivo.
 - **Aprobación.** Enviar → Finanzas aprueba o devuelve (otra persona distinta de quien envía) → los valores quedan congelados y se emite el evento [`billing.preliquidation_approved`](docs/events/billing.preliquidation_approved.v1.md) para la factura electrónica. Se puede reabrir con motivo.
 - **Desglose para el cliente.** Cada preliquidación descarga un Excel con los km de cada vehículo por línea, sus neumáticos, el total de km, la tarifa de la fila aplicada y el valor a facturar (con las fórmulas a la vista), el promedio de la flota, los ajustes de take or pay y los totales de la factura. Se congela al aprobar; antes sale como borrador. Ya aprobada, «Enviar Al Cliente» lo manda por correo a los contactos de facturación y cartera del cliente (editables, con mensaje opcional) y queda en el historial.
+- **Cierre mensual automático.** El comando `close_periods`, programado a diario, prepara cada mes al día siguiente del corte de cada cliente activo: abre la preliquidación, trae la flota de Lorry Control Center y los km del GPS, y la deja en borrador con una tarjeta «Cierre Automático» que dice qué hizo y qué falta (cargar el archivo de km, revisar alertas). Envía a Finanzas un resumen por correo con el enlace a cada preliquidación. Nunca toca una preliquidación en aprobación o aprobada ni reemplaza km que una persona ya cargó, y prepara cada mes una sola vez.
 
 ## Cómo se calcula la factura
 
@@ -64,6 +65,7 @@ Se instala sobre el proyecto del cotizador ([Lorry2031/Cotizador](https://github
    ```
    Lorry Control Center debe exponer `GET {BASE_URL}/billing/fleet/?taxId=...` según [el contrato](docs/integrations/lorry-control-center-fleet.md). Si facturación corre dentro del mismo proyecto Django, basta un proveedor que lea los modelos de flota directamente (subclase de `billing.fleet.FleetProvider`). Programar `python manage.py sync_fleet` (por ejemplo, a diario o antes de cada corte). `billing.fleet.SimulatedFleetProvider` es solo para desarrollo.
    El desglose se envía con el correo de Django (`EMAIL_BACKEND`, `DEFAULT_FROM_EMAIL`). Opcional: `"BREAKDOWN_CC": ["facturacion@lorry.la"]` para copias y `"BREAKDOWN_REPLY_TO": "cartera@lorry.la"` para las respuestas del cliente. El Excel se escribe con la biblioteca estándar, sin openpyxl.
+   Cierre mensual: programar `python manage.py close_periods` a diario (por ejemplo, a las 6:00). Opciones: `"CLOSE_DELAY_DAYS": 1` (días después del corte), `"CLOSE_NOTIFY": ["finanzas@lorry.la"]` (quién recibe el resumen) y `"CLOSE_APP_URL": "https://app.lorry.la/billing"` (enlace a cada preliquidación). `--dry-run` muestra lo que haría sin cambiar nada; `--client <id>` y `--date AAAA-MM-DD` limitan la corrida.
    El proveedor GPS implementa `fetch(client, plates, date_from, date_to)` y devuelve un dict por placa: `plate`, `km` y, opcionalmente, `days` (con datos), `noSignalDays` y `maxDayKm`. `billing.gps.SimulatedProvider` genera datos de prueba con anomalías; úsalo solo en desarrollo.
 
 ### Frontend
@@ -104,7 +106,7 @@ cd backend
 python manage.py migrate
 python manage.py seed_demo           # usuarios y tokens (cotizador)
 python manage.py seed_billing_demo   # dos clientes activos de ejemplo y un archivo de km con anomalías
-python manage.py test billing        # 54 pruebas
+python manage.py test billing        # 64 pruebas
 ```
 
 Abrir `http://localhost:3000/clients` y `http://localhost:3000/billing`. Enviar a aprobación con el usuario `comercial` y aprobar con `finanzas`.

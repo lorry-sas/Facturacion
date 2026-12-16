@@ -120,6 +120,17 @@ export default function PreliquidationView({ id }: { id: number }) {
       </header>
       <Message msg={msg} />
 
+      {p.autoClose && p.editable && (
+        <section className="lr-card lb-auto" aria-labelledby="cierre">
+          <h2 className="lr-card-title" id="cierre">Cierre Automático</h2>
+          <p className="lq-card-sub">Preparada por el sistema el {dateTime(p.autoClose.at)} al pasar el corte del cliente.</p>
+          <ul className="lb-auto-list">
+            {p.autoClose.notes.map(n => <li key={n} className="ok">{n}</li>)}
+            {p.autoClose.todo.map(t => <li key={t} className="todo">{t}</li>)}
+          </ul>
+        </section>
+      )}
+
       <div className="lb-split">
         <div className="lq-main">
           {p.editable && (

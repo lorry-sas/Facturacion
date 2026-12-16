@@ -75,3 +75,11 @@
 /* Fleet from Lorry Control Center: changes against the saved fleet */
 .lorry-ui .lb-sync { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 8px 0 12px; display: grid; gap: 6px; }
 .lorry-ui .lb-sync ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
+
+/* Monthly close summary on the preliquidation */
+.lorry-ui .lb-auto { margin-bottom: var(--space-4); }
+.lorry-ui .lb-auto-list { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-2); font-size: 13px; color: var(--ink); }
+.lorry-ui .lb-auto-list li { padding-left: 22px; position: relative; }
+.lorry-ui .lb-auto-list li::before { position: absolute; left: 0; font-weight: 700; }
+.lorry-ui .lb-auto-list li.ok::before { content: "✓"; color: var(--teal-700); }
+.lorry-ui .lb-auto-list li.todo::before { content: "!"; color: var(--orange-700); left: 4px; }
